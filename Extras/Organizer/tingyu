@@ -1,0 +1,130 @@
+#!/usr/bin/python3
+"""在本机整理下载目录。所有目标都核对成功之后才开始清理来源。"""
+import filecmp
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+
+HOME = Path.home()
+SOURCE = HOME / "Music" / "网易云音乐"
+ONE = HOME / "Desktop" / "1"
+TWO = HOME / "Desktop" / "2"
+LYRICS = {".lrc", ".yrc", ".lyric", ".lyc", ".lyrics"}
+
+
+def directory(path):
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError(f"需要已有的普通文件夹「{path}」")
+
+
+def stamp(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"不是普通文件，已跳过「{path}」")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def entries():
+    for path in sorted(SOURCE.rglob("*")):
+        rel = path.relative_to(SOURCE)
+        if any(part.startswith(".") for part in rel.parts) or path.is_symlink() or not path.is_file():
+            continue
+        ext = path.suffix.casefold()
+        if ext == ".ncm":
+            yield path, ONE / rel, True
+        elif ext in LYRICS or any(part.casefold() == "meta" for part in rel.parts[:-1]):
+            yield path, TWO / rel, True
+        elif ext == ".flac":
+            # 保留旧命令的 FLAC 复制功能，不删除下载目录中现有的 FLAC。
+            yield path, TWO / rel, False
+
+
+def check_parent(target, create=False):
+    root = ONE if ONE in target.parents else TWO
+    directory(root)
+    parent = root
+    for part in target.parent.relative_to(root).parts:
+        parent = parent / part
+        if not os.path.lexists(parent):
+            if not create:
+                return
+            parent.mkdir()
+        directory(parent)
+
+
+def verify(source, target):
+    saved = stamp(target)
+    if not filecmp.cmp(source, target, shallow=False):
+        raise ValueError(f"同名文件内容不同，未覆盖「{target}」")
+    return saved
+
+
+def main():
+    for root in (SOURCE, ONE, TWO):
+        directory(root)
+    if len({root.resolve() for root in (SOURCE, ONE, TWO)}) < 3:
+        raise ValueError("下载目录和两个目标目录必须分开")
+
+    # 先检查同名文件。仅凭名字或大小相同不能删除来源。
+    plan = []
+    for source, target, move in entries():
+        check_parent(target)
+        original = stamp(source)
+        if original[2] == 0:
+            raise ValueError(f"文件为空，请等下载完成后重试「{source.name}」")
+        saved = verify(source, target) if os.path.lexists(target) else None
+        plan.append((source, target, move, original, saved))
+
+    checked = []
+    for source, target, move, original, saved in plan:
+        if saved is None:
+            check_parent(target, create=True)
+            # macOS 优先使用 APFS 克隆。-n 不会覆盖刚出现的同名文件。
+            subprocess.run(["/bin/cp", "-cn", str(source), str(target)], check=True)
+            saved = verify(source, target)
+        checked.append((source, target, move, original, saved))
+
+    def unchanged(item):
+        source, target, _, original, saved = item
+        check_parent(target)
+        if stamp(source) != original or stamp(target) != saved:
+            raise ValueError(f"文件仍在变化，请稍后重试「{source.name}」")
+
+    for item in checked:
+        unchanged(item)
+
+    count = [0, 0]
+    empty_meta = set()
+    for item in checked:
+        source, target, move, _, _ = item
+        if not move:
+            continue
+        unchanged(item)
+        source.unlink()
+        count[0 if ONE in target.parents else 1] += 1
+        for parent in source.parents:
+            if parent == SOURCE:
+                break
+            if parent.name.casefold() == "meta":
+                empty_meta.add(parent)
+                empty_meta.update(p for p in source.parents if parent in p.parents)
+                break
+    # 只清理由本次整理留下的空 meta 目录，保留其他文件和目录。
+    for folder in sorted(empty_meta, key=lambda p: len(p.parts), reverse=True):
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+    print(f"桌面「1」归档 {count[0]} 个 NCM，桌面「2」归档 {count[1]} 个歌词或元数据文件。")
+    if len(checked) > sum(count):
+        print(f"另有 {len(checked) - sum(count)} 个 FLAC 已核对，保留原件。")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"整理已停止。{exc}", file=sys.stderr)
+        sys.exit(1)

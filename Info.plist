@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>听屿音乐</string>
+	<key>CFBundleExecutable</key>
+	<string>AfterSchool</string>
+	<key>CFBundleIconFile</key>
+	<string>Tide.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>studio.afterclass.seaside</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh_CN</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>听屿音乐</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.5.2</string>
+	<key>CFBundleVersion</key>
+	<string>36</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>NCM 原样复制到桌面「1」，普通歌曲、歌词和封面复制到「2」后自动入库。</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>听屿音乐</string>
+	<key>NSMusicFolderUsageDescription</key>
+	<string>整理网易云音乐目录里的歌曲、歌词和封面。确认桌面副本完整后，将对应下载原件移到废纸篓。</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+</dict>
+</plist>
